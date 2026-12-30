@@ -22,3 +22,14 @@ export function notPostedMessage(platform: string, postedMessageId: string | nul
     ? 'Saved on the ticket, but the email could not be sent, so they have not seen it yet. Try again, or email them directly.'
     : `Saved on the ticket, but it could not be posted to ${where}, so they have not seen it yet. Try again, or reply on ${where} directly.`
 }
+
+/**
+ * What staff are told when the platform never confirmed a reply, so it may or
+ * may not be in front of the customer.
+ */
+export function unconfirmedMessage(platform: string): string {
+  const where = PLATFORM_NAMES[platform] ?? 'The conversation'
+  return platform === 'email'
+    ? "The email provider didn't confirm this reply, so it may already have been sent. Check with them before sending it again."
+    : `${where} didn't confirm this reply, so it may already be posted. Check the conversation before sending it again.`
+}
