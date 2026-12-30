@@ -2,8 +2,11 @@ import { MOCK_EXTERNALS } from '@/lib/mock-mode'
 import { getIntegration } from '@/lib/db/queries/integrations'
 import { logger } from '@/lib/logger'
 import { failedWithStatus, REJECTED, sendInParts, sentAs, type SendResult } from '@/lib/channels/send-result'
+import { splitMessage } from '@/lib/channels/split-message'
 
 const MOD = 'discord/send'
+// Discord's limit is 2000 characters; leave some headroom.
+const MAX_MESSAGE_LENGTH = 1990
 
 const DISCORD_API = 'https://discord.com/api/v10'
 
@@ -29,7 +32,7 @@ export async function sendToChannel(channelId: string, content: string, orgId: n
     return REJECTED
   }
 
-  return sendInParts(splitMessage(content), async (chunk, i) => {
+  return sendInParts(splitMessage(content, MAX_MESSAGE_LENGTH), async (chunk, i) => {
     // No mention in the text notifies anyone; the reply's own ping to the asker stays on.
     const message: Record<string, unknown> = { content: chunk, allowed_mentions: { parse: [], replied_user: true } }
     if (i === 0 && replyToMessageId) message.message_reference = { message_id: replyToMessageId, fail_if_not_exists: false }
@@ -52,17 +55,4 @@ export async function sendToChannel(channelId: string, content: string, orgId: n
     const data = await res.json() as { id?: string }
     return sentAs(data.id)
   })
-}
-
-function splitMessage(content: string, maxLen = 1990): string[] {
-  if (content.length <= maxLen) return [content]
-  const chunks: string[] = []
-  let remaining = content
-  while (remaining.length > maxLen) {
-    const splitAt = remaining.lastIndexOf('\n', maxLen) || maxLen
-    chunks.push(remaining.slice(0, splitAt))
-    remaining = remaining.slice(splitAt)
-  }
-  if (remaining) chunks.push(remaining)
-  return chunks
 }

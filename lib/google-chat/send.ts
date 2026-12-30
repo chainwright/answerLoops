@@ -2,6 +2,7 @@ import { MOCK_EXTERNALS } from '@/lib/mock-mode'
 import { getGoogleChatAccessToken } from '@/lib/google-chat/auth'
 import { logger } from '@/lib/logger'
 import { failedWithStatus, REJECTED, sendInParts, sentAs, type SendResult } from '@/lib/channels/send-result'
+import { splitMessage } from '@/lib/channels/split-message'
 
 const MOD = 'google-chat/send'
 const CHAT_API = 'https://chat.googleapis.com/v1'
@@ -11,19 +12,6 @@ const CHAT_API = 'https://chat.googleapis.com/v1'
 // — split at the same conservative threshold Slack uses rather than finding
 // Google's real ceiling the hard way in production.
 const MAX_MESSAGE_LENGTH = 2990
-
-function splitMessage(content: string, maxLen = MAX_MESSAGE_LENGTH): string[] {
-  if (content.length <= maxLen) return [content]
-  const chunks: string[] = []
-  let remaining = content
-  while (remaining.length > maxLen) {
-    const splitAt = remaining.lastIndexOf('\n', maxLen) || maxLen
-    chunks.push(remaining.slice(0, splitAt))
-    remaining = remaining.slice(splitAt)
-  }
-  if (remaining) chunks.push(remaining)
-  return chunks
-}
 
 /**
  * Posts a reply into a Google Chat space. `spaceName` is the space's
@@ -48,7 +36,7 @@ export async function sendToGoogleChatSpace(
     return REJECTED
   }
 
-  return sendInParts(splitMessage(content), async (text) => {
+  return sendInParts(splitMessage(content, MAX_MESSAGE_LENGTH), async (text) => {
     const url = threadName
       ? `${CHAT_API}/${spaceName}/messages?messageReplyOption=REPLY_MESSAGE_OR_FAIL`
       : `${CHAT_API}/${spaceName}/messages`

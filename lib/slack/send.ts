@@ -2,8 +2,10 @@ import { MOCK_EXTERNALS } from '@/lib/mock-mode'
 import { getIntegration } from '@/lib/db/queries/integrations'
 import { logger } from '@/lib/logger'
 import { failedWithStatus, REJECTED, sendInParts, sentAs, UNKNOWN, type SendResult } from '@/lib/channels/send-result'
+import { splitMessage } from '@/lib/channels/split-message'
 
 const MOD = 'slack/send'
+const MAX_MESSAGE_LENGTH = 2990
 const SLACK_API = 'https://slack.com/api'
 
 // Slack failed while handling the call, so the message may still be up.
@@ -36,7 +38,7 @@ export async function sendToSlackChannel(
   }
 
   // Slack messages max 3000 chars per block — split if needed
-  return sendInParts(splitMessage(content), async (text) => {
+  return sendInParts(splitMessage(content, MAX_MESSAGE_LENGTH), async (text) => {
     const res = await fetch(`${SLACK_API}/chat.postMessage`, {
       method: 'POST',
       headers: {
@@ -60,17 +62,4 @@ export async function sendToSlackChannel(
     }
     return sentAs(data.ts)
   })
-}
-
-function splitMessage(content: string, maxLen = 2990): string[] {
-  if (content.length <= maxLen) return [content]
-  const chunks: string[] = []
-  let remaining = content
-  while (remaining.length > maxLen) {
-    const splitAt = remaining.lastIndexOf('\n', maxLen) || maxLen
-    chunks.push(remaining.slice(0, splitAt))
-    remaining = remaining.slice(splitAt)
-  }
-  if (remaining) chunks.push(remaining)
-  return chunks
 }

@@ -2,25 +2,13 @@ import { MOCK_EXTERNALS } from '@/lib/mock-mode'
 import { getIntegration } from '@/lib/db/queries/integrations'
 import { logger } from '@/lib/logger'
 import { failedWithStatus, REJECTED, sendInParts, sentAs, type SendResult } from '@/lib/channels/send-result'
+import { splitMessage } from '@/lib/channels/split-message'
 
 const MOD = 'telegram/send'
 const TELEGRAM_API = 'https://api.telegram.org'
 
 // Telegram message limit is 4096 chars; leave headroom for formatting.
 const MAX_CHUNK = 4000
-
-function splitMessage(text: string): string[] {
-  if (text.length <= MAX_CHUNK) return [text]
-  const chunks: string[] = []
-  let remaining = text
-  while (remaining.length > MAX_CHUNK) {
-    const splitAt = remaining.lastIndexOf('\n', MAX_CHUNK) || MAX_CHUNK
-    chunks.push(remaining.slice(0, splitAt))
-    remaining = remaining.slice(splitAt).trimStart()
-  }
-  if (remaining) chunks.push(remaining)
-  return chunks
-}
 
 export async function sendToTelegramChat(
   chatId: string,
@@ -38,7 +26,7 @@ export async function sendToTelegramChat(
     return REJECTED
   }
 
-  return sendInParts(splitMessage(content), async (text, i) => {
+  return sendInParts(splitMessage(content, MAX_CHUNK), async (text, i) => {
     const body: Record<string, unknown> = {
       chat_id: chatId,
       text,
